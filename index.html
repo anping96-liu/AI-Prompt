@@ -1,0 +1,469 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Prompt 智能寶庫</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts Noto Sans TC -->
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@300;400;500;700;900&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Noto Sans TC', sans-serif;
+            background-color: #f3f4f6; /* bg-gray-100 */
+        }
+        /* 自定義滾動條樣式，讓 Prompt 卡片內部滾動更優雅 */
+        .custom-scrollbar::-webkit-scrollbar {
+            width: 6px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-track {
+            background: #f1f1f1;
+            border-radius: 4px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 4px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+        /* 卡片頂部紫色漸變邊框線 */
+        .card-accent {
+            height: 4px;
+            background: linear-gradient(90deg, #a855f7 0%, #7c3aed 100%);
+        }
+    </style>
+</head>
+<body class="min-h-screen text-gray-800 antialiased flex flex-col pb-12">
+
+    <!-- Toast 複製成功提示框 -->
+    <div id="toast" class="fixed top-5 left-1/2 -translate-x-1/2 z-50 transform -translate-y-20 opacity-0 pointer-events-none transition-all duration-300 ease-out">
+        <div class="bg-slate-900 text-white px-6 py-3 rounded-full shadow-2xl flex items-center gap-2 border border-slate-700/50 backdrop-blur-md">
+            <svg class="w-5 h-5 text-emerald-400" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+            </svg>
+            <span class="text-sm font-medium tracking-wide">複製 Prompt 成功！</span>
+        </div>
+    </div>
+
+    <!-- 頂部導航與標題區 -->
+    <header class="w-full max-w-7xl mx-auto px-4 pt-10 pb-6 text-center">
+        <div class="inline-flex items-center gap-3 text-2xl sm:text-3xl font-extrabold text-slate-800 tracking-tight">
+            <span>🚀</span>
+            <h1>AI Prompt 智能寶庫</h1>
+        </div>
+        <div class="mt-2">
+            <a href="https://docs.google.com/spreadsheets/d/1TZhiWwKl1LNqGnEyFSaTWzK4ehgd5xOvRboOiRs0iuA/edit?usp=sharing" 
+               target="_blank" 
+               class="inline-flex items-center gap-1 text-xs sm:text-sm text-gray-500 hover:text-blue-600 transition-colors">
+                <span>📂</span>
+                <span class="underline underline-offset-4">開啟原始資料 Google Sheet</span>
+            </a>
+        </div>
+    </header>
+
+    <!-- 搜尋與篩選控制面板 -->
+    <section class="w-full max-w-7xl mx-auto px-4 mb-8">
+        <!-- 搜尋欄 -->
+        <div class="max-w-2xl mx-auto mb-6 relative">
+            <div class="absolute inset-y-0 left-4 flex items-center pointer-events-none text-gray-400">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path>
+                </svg>
+            </div>
+            <input type="text" id="searchInput" placeholder="搜尋提示詞..." 
+                   class="w-full pl-12 pr-4 py-3.5 bg-white border border-gray-200 rounded-full shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all placeholder-gray-400 text-base">
+        </div>
+
+        <!-- 分類標籤 (動態生成) -->
+        <div class="flex justify-center">
+            <div id="categoryContainer" class="flex flex-wrap gap-2 justify-center max-w-4xl">
+                <!-- 分類按鈕載入中佔位 -->
+                <div class="h-8 w-20 bg-gray-200 animate-pulse rounded-full"></div>
+                <div class="h-8 w-24 bg-gray-200 animate-pulse rounded-full"></div>
+                <div class="h-8 w-20 bg-gray-200 animate-pulse rounded-full"></div>
+            </div>
+        </div>
+    </section>
+
+    <!-- 主要內容區 -->
+    <main class="w-full max-w-7xl mx-auto px-4 flex-grow">
+        <!-- 小區段標題 -->
+        <div class="flex items-center gap-2 mb-6 border-b border-gray-200 pb-3">
+            <span class="text-xl">🧠</span>
+            <h2 class="text-xl font-bold text-gray-800">AI 協思</h2>
+            <span id="cardCount" class="ml-2 text-xs bg-gray-200 text-gray-600 px-2 py-0.5 rounded-full font-semibold">0</span>
+        </div>
+
+        <!-- 加載狀態 (Skeleton Screen) -->
+        <div id="loadingGrid" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
+            <!-- Loading Card 1 -->
+            <div class="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden h-[360px] flex flex-col justify-between p-5">
+                <div>
+                    <div class="h-4 w-16 bg-gray-200 animate-pulse rounded mb-4"></div>
+                    <div class="h-6 w-3/4 bg-gray-200 animate-pulse rounded mb-4"></div>
+                    <div class="space-y-2">
+                        <div class="h-3 bg-gray-200 animate-pulse rounded"></div>
+                        <div class="h-3 bg-gray-200 animate-pulse rounded w-5/6"></div>
+                        <div class="h-3 bg-gray-200 animate-pulse rounded w-2/3"></div>
+                    </div>
+                </div>
+                <div class="h-10 bg-gray-200 animate-pulse rounded-xl w-full"></div>
+            </div>
+            <!-- Loading Card 2 -->
+            <div class="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden h-[360px] flex flex-col justify-between p-5">
+                <div>
+                    <div class="h-4 w-16 bg-gray-200 animate-pulse rounded mb-4"></div>
+                    <div class="h-6 w-1/2 bg-gray-200 animate-pulse rounded mb-4"></div>
+                    <div class="space-y-2">
+                        <div class="h-3 bg-gray-200 animate-pulse rounded"></div>
+                        <div class="h-3 bg-gray-200 animate-pulse rounded w-4/5"></div>
+                    </div>
+                </div>
+                <div class="h-10 bg-gray-200 animate-pulse rounded-xl w-full"></div>
+            </div>
+            <!-- Loading Card 3 -->
+            <div class="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden h-[360px] flex flex-col justify-between p-5">
+                <div>
+                    <div class="h-4 w-16 bg-gray-200 animate-pulse rounded mb-4"></div>
+                    <div class="h-6 w-2/3 bg-gray-200 animate-pulse rounded mb-4"></div>
+                    <div class="space-y-2">
+                        <div class="h-3 bg-gray-200 animate-pulse rounded"></div>
+                        <div class="h-3 bg-gray-200 animate-pulse rounded w-11/12"></div>
+                    </div>
+                </div>
+                <div class="h-10 bg-gray-200 animate-pulse rounded-xl w-full"></div>
+            </div>
+            <!-- Loading Card 4 -->
+            <div class="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden h-[360px] flex flex-col justify-between p-5">
+                <div>
+                    <div class="h-4 w-16 bg-gray-200 animate-pulse rounded mb-4"></div>
+                    <div class="h-6 w-3/4 bg-gray-200 animate-pulse rounded mb-4"></div>
+                    <div class="space-y-2">
+                        <div class="h-3 bg-gray-200 animate-pulse rounded"></div>
+                        <div class="h-3 bg-gray-200 animate-pulse rounded w-3/4"></div>
+                    </div>
+                </div>
+                <div class="h-10 bg-gray-200 animate-pulse rounded-xl w-full"></div>
+            </div>
+        </div>
+
+        <!-- 錯誤或空狀態 -->
+        <div id="statusMessage" class="hidden text-center py-16">
+            <div class="text-4xl mb-3">🔍</div>
+            <p class="text-gray-500 text-lg" id="statusText">沒有找到符合條件的 Prompt</p>
+        </div>
+
+        <!-- Prompt 卡片網格 -->
+        <div id="promptGrid" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6 hidden">
+            <!-- JS 動態插入卡片 -->
+        </div>
+    </main>
+
+    <!-- 腳部 -->
+    <footer class="mt-16 text-center text-xs text-gray-400">
+        <p>© 2026 AI Prompt 智能寶庫 · 打造您的智慧生產力工作流</p>
+    </footer>
+
+    <!-- JavaScript 邏輯控制 -->
+    <script>
+        // 指定 Google 試算表 CSV 匯出網址
+        const GOOGLE_SHEET_CSV_URL = 'https://docs.google.com/spreadsheets/d/1TZhiWwKl1LNqGnEyFSaTWzK4ehgd5xOvRboOiRs0iuA/export?format=csv';
+
+        // 備份 Mock 資料，防止 Google Sheet 因權限或 CORS 無法順利取得時，網頁不至於空白
+        const MOCK_DATA = [
+            { category: "內容創作", title: "意義單詞", prompt: "將文章的重點部分，尋找一個代表性英文字母，並使這些字母的首字組合成一個具有意義的單詞（如「VISION」）。" },
+            { category: "內容創作", title: "品牌名稱", prompt: "完成 ChatGPT 角色定義後，依據「品牌定義」與「產品介紹」發想5個產品名稱與標題（口號）。\n- 提示詞指令：描述品牌與產品，請列出數字 個產品名稱與行銷標題建議。(*品牌定義*描述、*產品介紹*描述)\n- Prompt: 我推出一個運動鞋品牌，今年會銷售一款新型跑步鞋..." },
+            { category: "筆記精煉", title: "長篇文章", prompt: "為這一篇長篇文章，進行以下四個步驟，每一個步驟都要提供給文章與標示出來：\n第1、請為這篇長文件生成一份簡短摘要。\n第2、請基於上一個摘要，不要遺漏任何專有名詞、數字或關鍵人物，重新生成一份摘要。\n第3、現在，請將摘要中每一句話都濃縮成更簡潔的表達，同時保留..." },
+            { category: "筆記精煉", title: "書籍精煉", prompt: "請對 @[檔名]\n啟動【終極煉金管線】，一次執行四步驟整合：\n第一步：全域架構導航 (Stage 01)\n執行 stage-1-navigator，對精煉稿進行深度掃描，產出知識地圖與反直覺預警。\n存檔：01_Map_[主題簡稱].md。\n第二步：價值 DNA 診斷 (Stage 02)" },
+            { category: "筆記精煉", title: "書籍精煉", prompt: "這是書籍精煉的空白卡片範本，可用於自訂書籍的濃縮提示詞。" },
+            { category: "筆記精煉", title: "提取練習", prompt: "我剛讀完了關於 [填入具體段落標題] 的內容。現在請幫我進行深度研磨：\n\n1-底層邏輯拷問：針對這段內容的「運作原理」向我提問，測試我是否理解了「為什麼有效」，而非只是記住步驟。\n\n2-環境轉化：如果這段概念有模稜..." },
+            { category: "內容創作", title: "影片清理", prompt: "你的角色是一位「逐字稿校對員」，不是編輯。\n任務：\n1-僅刪除口語填充詞、重複說法、明顯冗詞\n2-不得改寫句型、不得改變原意、不得加入新解釋\n規則：\n1-原句順序必須完全一致\n2-若刪除任何詞語，需確保前後銜" },
+            { category: "內容創作", title: "影片清理(精簡)", prompt: "你的角色是一位「內容結構化整理員」，不是編輯、不是評論者。\n\n我會提供一段約 4000 字的影片文字內容，請你在完全保留原作者語意與立場的前提下，進行「保留語意的濃縮」，將內容壓縮至約 2000 字。全文用繁體中文呈現。" }
+        ];
+
+        let allPrompts = [];
+        let currentCategory = '全部';
+        let searchQuery = '';
+
+        // 頁面加載完成後啟動
+        window.addEventListener('DOMContentLoaded', () => {
+            fetchData();
+            setupSearch();
+        });
+
+        // 1. 異步抓取資料
+        async function fetchData() {
+            try {
+                // 使用 fetch 抓取 Google Sheets CSV
+                const response = await fetch(GOOGLE_SHEET_CSV_URL);
+                if (!response.ok) {
+                    throw new Error('無法取得 Google 試算表資料，啟用備用本地數據。');
+                }
+                const csvText = await response.text();
+                allPrompts = parseCSVToJSON(csvText);
+                
+                // 如果解析完沒資料，使用備份資料
+                if (allPrompts.length === 0) {
+                    allPrompts = MOCK_DATA;
+                }
+            } catch (error) {
+                console.warn(error.message);
+                // 降級處理：載入 Mock 預設資料
+                allPrompts = MOCK_DATA;
+            } finally {
+                // 隱藏 Skeleton 加載骨架，顯示網格
+                document.getElementById('loadingGrid').classList.add('hidden');
+                document.getElementById('promptGrid').classList.remove('hidden');
+                
+                // 動態渲染分類選單與卡片
+                renderCategories();
+                filterAndRenderCards();
+            }
+        }
+
+        // 2. 超強健 CSV 轉 JSON 解析器 (處理換行、雙引號、逗號)
+        function parseCSVToJSON(csvText) {
+            const rows = [];
+            let row = [""];
+            let inQuotes = false;
+
+            for (let i = 0; i < csvText.length; i++) {
+                let c = csvText[i];
+                let next = csvText[i + 1];
+
+                if (c === '"') {
+                    if (inQuotes && next === '"') {
+                        row[row.length - 1] += '"';
+                        i++; // 跳過下一個雙引號
+                    } else {
+                        inQuotes = !inQuotes; // 切換雙引號狀態
+                    }
+                } else if (c === ',' && !inQuotes) {
+                    row.push('');
+                } else if ((c === '\r' || c === '\n') && !inQuotes) {
+                    if (c === '\r' && next === '\n') { i++; }
+                    rows.push(row);
+                    row = [''];
+                } else {
+                    row[row.length - 1] += c;
+                }
+            }
+            if (row.length > 1 || row[0] !== '') {
+                rows.push(row);
+            }
+
+            if (rows.length < 2) return [];
+
+            const headers = rows[0].map(h => h.trim());
+            
+            // 智慧自動偵測欄位索引
+            let categoryIdx = headers.findIndex(h => h.includes('分類') || h.toLowerCase().includes('category'));
+            let titleIdx = headers.findIndex(h => h.includes('名稱') || h.includes('標題') || h.toLowerCase().includes('title') || h.toLowerCase().includes('name'));
+            let promptIdx = headers.findIndex(h => h.includes('提示詞') || h.includes('內容') || h.toLowerCase().includes('prompt') || h.toLowerCase().includes('content'));
+
+            // 預設防呆設定
+            if (categoryIdx === -1) categoryIdx = 0;
+            if (titleIdx === -1) titleIdx = 1;
+            if (promptIdx === -1) promptIdx = 2;
+
+            // 轉化為物件陣列
+            const data = [];
+            for (let i = 1; i < rows.length; i++) {
+                const r = rows[i];
+                // 確保列資料完整度符合欄位數
+                if (r.length > Math.max(categoryIdx, titleIdx, promptIdx)) {
+                    const category = r[categoryIdx]?.trim();
+                    const title = r[titleIdx]?.trim();
+                    const prompt = r[promptIdx]?.trim();
+                    
+                    // 只要標題與提示詞不為空，即視為有效
+                    if (title && prompt) {
+                        data.push({
+                            category: category || "未分類",
+                            title: title,
+                            prompt: prompt
+                        });
+                    }
+                }
+            }
+            return data;
+        }
+
+        // 3. 渲染分類標籤膠囊
+        function renderCategories() {
+            const container = document.getElementById('categoryContainer');
+            
+            // 取得所有不重複的分類
+            const categories = ['全部', ...new Set(allPrompts.map(item => item.category))];
+            
+            container.innerHTML = '';
+            categories.forEach(cat => {
+                const btn = document.createElement('button');
+                btn.textContent = cat;
+                btn.className = getCategoryBtnClass(cat === currentCategory);
+                btn.addEventListener('click', () => {
+                    currentCategory = cat;
+                    updateCategoryButtons();
+                    filterAndRenderCards();
+                });
+                container.appendChild(btn);
+            });
+        }
+
+        // 分類按鈕選取與未選取的樣式邏輯
+        function getCategoryBtnClass(isActive) {
+            const baseClass = "px-4 py-1.5 rounded-full text-sm font-medium transition-all duration-200 shadow-sm ";
+            if (isActive) {
+                return baseClass + "bg-blue-600 text-white transform scale-105 shadow-md";
+            } else {
+                return baseClass + "bg-white text-gray-600 hover:bg-gray-100 border border-gray-200/60";
+            }
+        }
+
+        // 更新全部分類按鈕的外觀
+        function updateCategoryButtons() {
+            const container = document.getElementById('categoryContainer');
+            const buttons = container.querySelectorAll('button');
+            buttons.forEach(btn => {
+                btn.className = getCategoryBtnClass(btn.textContent === currentCategory);
+            });
+        }
+
+        // 4. 設定即時搜尋
+        function setupSearch() {
+            const searchInput = document.getElementById('searchInput');
+            searchInput.addEventListener('input', (e) => {
+                searchQuery = e.target.value.trim().toLowerCase();
+                filterAndRenderCards();
+            });
+        }
+
+        // 5. 核心：過濾與渲染卡片
+        function filterAndRenderCards() {
+            const grid = document.getElementById('promptGrid');
+            const statusMessage = document.getElementById('statusMessage');
+            const cardCount = document.getElementById('cardCount');
+            
+            // 過濾邏輯
+            const filtered = allPrompts.filter(item => {
+                const matchesCategory = (currentCategory === '全部' || item.category === currentCategory);
+                const matchesSearch = (
+                    item.title.toLowerCase().includes(searchQuery) || 
+                    item.prompt.toLowerCase().includes(searchQuery) ||
+                    item.category.toLowerCase().includes(searchQuery)
+                );
+                return matchesCategory && matchesSearch;
+            });
+
+            // 更新計數器
+            cardCount.textContent = filtered.length;
+
+            // 空白狀態處理
+            if (filtered.length === 0) {
+                grid.classList.add('hidden');
+                statusMessage.classList.remove('hidden');
+                return;
+            }
+
+            statusMessage.classList.add('hidden');
+            grid.classList.remove('hidden');
+            grid.innerHTML = '';
+
+            // 繪製卡片
+            filtered.forEach(item => {
+                const card = document.createElement('div');
+                // 卡片主容器
+                card.className = "bg-white rounded-2xl shadow-sm border border-gray-200/60 overflow-hidden h-[360px] flex flex-col justify-between hover:shadow-md transition-shadow duration-300 relative group";
+                
+                // 點綴與內容區
+                card.innerHTML = `
+                    <div class="card-accent w-full"></div>
+                    <div class="p-5 flex-grow flex flex-col min-h-0">
+                        <div class="flex items-center justify-between mb-3">
+                            <span class="inline-block bg-blue-50 text-blue-600 text-xs px-2.5 py-1 rounded-md font-medium tracking-wide">
+                                ${item.category}
+                            </span>
+                        </div>
+                        <h3 class="text-base font-bold text-gray-800 tracking-tight leading-snug line-clamp-1 mb-2">
+                            ${item.title}
+                        </h3>
+                        <div class="flex-grow overflow-y-auto custom-scrollbar text-sm text-gray-600 font-mono whitespace-pre-wrap leading-relaxed bg-slate-50/50 p-3 rounded-lg border border-slate-100">
+                            ${escapeHTML(item.prompt)}
+                        </div>
+                    </div>
+                    <div class="px-5 pb-5 pt-2">
+                        <button class="copy-btn w-full bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2.5 px-4 rounded-xl transition duration-150 shadow-sm flex items-center justify-center gap-2 text-sm focus:ring-2 focus:ring-blue-500 focus:ring-offset-1">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3m2 4H10m0 0l3-3m-3 3l3 3"></path>
+                            </svg>
+                            複製 Prompt
+                        </button>
+                    </div>
+                `;
+
+                // 綁定複製按鈕事件
+                const copyBtn = card.querySelector('.copy-btn');
+                copyBtn.addEventListener('click', () => {
+                    handleCopy(item.prompt);
+                });
+
+                grid.appendChild(card);
+            });
+        }
+
+        // 6. 複製功能 (相容 iFrame 環境的最佳作法)
+        function handleCopy(text) {
+            if (navigator.clipboard && window.isSecureContext) {
+                navigator.clipboard.writeText(text).then(showToast).catch(err => {
+                    fallbackCopy(text);
+                });
+            } else {
+                fallbackCopy(text);
+            }
+        }
+
+        // 複製的後備方案
+        function fallbackCopy(text) {
+            const textArea = document.createElement("textarea");
+            textArea.value = text;
+            textArea.style.position = "fixed";
+            textArea.style.left = "-9999px";
+            textArea.style.top = "-9999px";
+            document.body.appendChild(textArea);
+            textArea.focus();
+            textArea.select();
+            try {
+                document.execCommand('copy');
+                showToast();
+            } catch (err) {
+                console.error('複製失敗: ', err);
+            }
+            textArea.remove();
+        }
+
+        // 顯示複製成功的浮動提示 (Toast)
+        function showToast() {
+            const toast = document.getElementById('toast');
+            toast.classList.remove('opacity-0', '-translate-y-20', 'pointer-events-none');
+            toast.classList.add('opacity-100', 'translate-y-0');
+            
+            setTimeout(() => {
+                toast.classList.remove('opacity-100', 'translate-y-0');
+                toast.classList.add('opacity-0', '-translate-y-20', 'pointer-events-none');
+            }, 2500);
+        }
+
+        // HTML 字符跳脫保護 (防止 XSS)
+        function escapeHTML(str) {
+            return str
+                .replace(/&/g, "&amp;")
+                .replace(/</g, "&lt;")
+                .replace(/>/g, "&gt;")
+                .replace(/"/g, "&quot;")
+                .replace(/'/g, "&#039;");
+        }
+    </script>
+</body>
+</html>
